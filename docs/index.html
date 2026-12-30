@@ -1,0 +1,29 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>信用卡交易異常偵測｜A130E108</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f4;color:#142f39;font:16px/1.6 system-ui,sans-serif}main,header>div{width:min(1120px,92%);margin:auto}header{background:#102e38;color:white;padding:36px 0 50px}nav,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}nav{color:#a6e6d7;font-size:14px;letter-spacing:.06em}h1{font-size:clamp(32px,5vw,58px);margin:40px 0 4px;letter-spacing:.02em}p{margin:.4em 0 1em}header p{color:#c7dedf}a{color:#036753;text-underline-offset:4px}header a{color:white}h2{margin:0 0 8px}section{margin:35px 0}select,button,textarea{font:inherit;border:1px solid #b4c8c7;padding:9px 14px;border-radius:6px;background:white;color:inherit}button{cursor:pointer;background:#046956;color:white}textarea{width:100%;display:block;margin:12px 0}output{display:block;font-weight:600;margin-top:12px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}td,th{text-align:right;padding:11px;border-bottom:1px solid #dce6e4}td:nth-child(2),th:nth-child(2),td:nth-child(3),th:nth-child(3){text-align:left}th{background:#e0edeb}tbody tr:hover{background:#f1fbf7}.scroll{overflow:auto;background:white;margin:16px 0}small{color:#46605e}.bar{background:linear-gradient(to right,#b8edda var(--pct),transparent var(--pct)) no-repeat left bottom/100% 4px}footer{padding:25px 0 55px;border-top:1px solid #ccc}
+</style><header><div><nav><strong>A130E108　/　謝瀚陞</strong><a href="https://github.com/MCmochi/A130E108_CreditCardAnomalyDetection_20261223">GitHub 專案 ↗</a></nav><h1>信用卡交易異常偵測</h1><p>284,807 筆交易，492 筆異常。比較 10 種分類器在三種訓練方式下的表現。</p><strong id="summary"></strong></div></header>
+<main><section><h2>模型實測排行榜</h2><p>測試集含 56,746 筆交易，其中 95 筆異常。選擇評估指標，查看排名如何改變。</p>
+<div class="controls"><label>訓練方式 <select id="method"><option value="">全部</option><option>Original</option><option>SMOTE</option><option>ADASYN</option></select></label><label>排序 <select id="sort"><option value="PR_AUC">PR-AUC</option><option value="ROC_AUC">ROC-AUC</option><option>F1</option><option>Recall</option><option>Precision</option><option value="seconds">耗時最短</option></select></label><a href="ranking.csv" download>下載 CSV</a></div>
+<div class="scroll"><table><thead><tr><th>排名<th>分類器<th>訓練方式<th>PR-AUC<th>ROC-AUC<th>F1<th>Recall<th>Precision<th>誤報<th>漏報<th>秒</tr></thead><tbody id="ranking"></tbody></table></div><small>綠線表示 PR-AUC。時間含該組重採樣、訓練、選門檻和預測，不含共同前處理。相同方法只重採樣一次，表中逐列計入該次成本。</small></section>
+<section><h2>試算一筆交易</h2><p id="about"></p><label for="entry">依序輸入 Time、V1 至 V28、Amount。預填為合成範例，請勿輸入個資。</label><textarea id="entry" rows="3"></textarea><button id="run">計算異常分數</button> <button id="reset">還原範例</button><output id="result" aria-live="polite"></output></section>
+<footer>訓練、驗證、測試按 60%、20%、20% 分層切分。只對訓練集重採樣。單次測試結果僅供課堂示範。<p id="links"></p></footer></main>
+<script src="data.js"></script><script>
+const el=id=>document.getElementById(id);
+const first=rows[0];el('summary').textContent=first.model+'（'+first.method+'）的測試 PR-AUC 最高，抓到 '+first.TP+' 筆異常，誤報 '+first.FP+' 筆。'
+function render(){
+ const key=el('sort').value,method=el('method').value
+ el('ranking').innerHTML=rows.filter(x=>!method||x.method==method).sort((a,b)=>(b[key]-a[key])*(key=='seconds'?-1:1)).map((x,i)=>'<tr><td>'+(i+1)+'<td>'+x.model+'<td>'+x.method+'<td class="bar" style="--pct:'+100*x.PR_AUC+'%">'+x.PR_AUC.toFixed(4)+['ROC_AUC','F1','Recall','Precision'].map(k=>'<td>'+x[k].toFixed(4)).join('')+'<td>'+x.FP+'<td>'+x.FN+'<td>'+x.seconds.toFixed(2)+'</tr>').join('')
+}
+el('sort').onchange=el('method').onchange=render;render()
+el('about').textContent='依驗證集 PR-AUC 選用 '+model.name+'（'+model.mode+'）。資料留在瀏覽器內，分數達 '+model.cut.toFixed(4)+' 即發出警示。'
+el('reset').onclick=()=>{el('entry').value=Array(29).fill(0).concat(25).join(',');el('result').textContent=''};el('reset').click()
+el('run').onclick=()=>{
+ const a=el('entry').value.split(',')
+ if(a.length!==30||a.some(x=>!x.trim()||!Number.isFinite(Number(x)))){el('result').textContent='請輸入 30 個有效數值。';return}
+ const x=a.map((v,i)=>Math.fround((Number(v)-model.mean[i])/model.scale[i]))
+ const score=model.trees.reduce((sum,t)=>{let n=0;while(t[n][0]>=0){const [f,b,l,r]=t[n];n=x[f]<=b?l:r}return sum+t[n][1]},0)/model.trees.length
+ el('result').textContent=(score>=model.cut?'異常警示':'未達警示門檻')+'　分數 '+score.toFixed(6)
+}
+if(!location.hostname.endsWith('github.io')&&location.protocol!='file:')el('links').innerHTML='<a href="/ui/">Gradio 介面</a>　<a href="/docs">API 文件</a>（需設定後端）'
+</script></html>
