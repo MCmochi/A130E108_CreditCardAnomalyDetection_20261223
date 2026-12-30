@@ -1,0 +1,59 @@
+# 01  核對來源與環境（從工作區根目錄開始）
+pwd
+ls -lh upload
+sha256sum upload/ProjectReport.pptx lab/ProjectReport.pptx
+which python pip gh colab firebase wrangler pi
+python -V
+gh --version
+curl -fsSL https://api.github.com/repos/cli/cli/releases/latest | python -c "import json,sys; print(json.load(sys.stdin)['tag_name'])"
+# 02  沿用現有 GitHub CLI 與 Colab 環境，安裝工作區缺少的 CLI
+mkdir -p build/cli/bin
+(cd build && ln -sf "$PWD/colab/bin/colab" cli/bin/colab && ln -sf "$PWD/gh_2.108.0_linux_amd64/bin/gh" cli/bin/gh)
+build/colab/bin/pip install -U google-colab-cli
+(cd build && npm install -g --prefix "$PWD/cli" wrangler @earendil-works/pi-coding-agent firebase-tools --fetch-retries=1 --no-audit)
+export PATH="$PWD/build/cli/bin:$PATH"
+for tool in gh wrangler firebase pi; do which "$tool"; "$tool" --version; done
+which colab
+build/colab/bin/python -c 'import importlib.metadata as m;print(m.version("google-colab-cli"))'
+firebase projects:list --non-interactive
+wrangler whoami
+# 03  重用已有的 Python 環境並檢查依賴
+cd work23
+ln -s ../lab/.venv .venv
+ln -s ../upload/creditcard.csv creditcard.csv
+.venv/bin/python -m pip check
+.venv/bin/python -m pip install --no-index -r requirements.txt
+.venv/bin/python inventory.py
+# 04  依次執行 10 個分類器 × 3 種訓練方式
+LOKY_MAX_CPU_COUNT=2 .venv/bin/python -u train.py > ../build/run23.log 2>&1
+# 05  驗證程式、瀏覽器與 HTTP 服務
+(cd ../build && node -e "import('@sparticuz/chromium').then(async m=>console.log(await m.default.executablePath()))")
+export PATH="$PWD/.venv/bin:$PATH"
+bash validate.sh > ../build/test23.log 2>&1
+set -eu
+python make_guides.py
+python export_web.py
+python test_service.py
+CHROME_BIN=${CHROME_BIN:-/tmp/chromium} python verify_web.py
+python -m uvicorn server:app --host 127.0.0.1 --port 8061 > server23.log 2>&1 &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || true' EXIT
+for x in $(seq 1 90);do
+ if curl -fsS http://127.0.0.1:8061/health 2>/dev/null; then break; fi
+ sleep 1
+done
+echo
+curl -sf -o /dev/null -w "Gradio /ui/ %{http_code}\n" http://127.0.0.1:8061/ui/
+curl -fsS -X POST http://127.0.0.1:8061/predict -H 'Content-Type: application/json' -d '{"values":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,25]}'
+echo
+# 06  部署測試與網站核對
+firebase emulators:start --only hosting --project demo-a130e108-20261223 --non-interactive
+curl -fsS http://127.0.0.1:5000/ -o ../build/fpage
+cmp ../build/fpage docs/index.html
+wrangler pages dev docs --port 8788 --ip 127.0.0.1 --compatibility-date=2025-09-01
+node test_worker.mjs
+git init -b main
+git add .
+git commit -m "完成 30 組信用卡異常偵測實測及操作報告"
+git archive -o /mnt/data/CreditCard_20261223.zip HEAD
+curl -fsSL https://mcmochi.github.io/A130E108_CreditCardAnomalyDetection_20261223/

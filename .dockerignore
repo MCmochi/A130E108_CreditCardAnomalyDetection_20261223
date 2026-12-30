@@ -1,0 +1,8 @@
+.venv
+.git
+*.csv
+!ranking.csv
+.env*
+__pycache__
+*.log
+Windows

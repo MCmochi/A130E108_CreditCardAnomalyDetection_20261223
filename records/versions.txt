@@ -1,0 +1,11 @@
+/workspace/scratch/2cca2a75d978/build/cli/bin/gh
+gh version 2.108.0 (2026-12-16)
+https://github.com/cli/cli/releases/tag/v2.108.0
+/workspace/scratch/2cca2a75d978/build/cli/bin/wrangler
+4.177.0
+/workspace/scratch/2cca2a75d978/build/cli/bin/firebase
+16.0.1
+/workspace/scratch/2cca2a75d978/build/cli/bin/pi
+1.12.0
+/workspace/scratch/2cca2a75d978/build/cli/bin/colab
+0.8.1
