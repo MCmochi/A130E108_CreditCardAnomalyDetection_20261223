@@ -1,0 +1,1 @@
+{"hosting":{"public":"docs","ignore":["_worker.js","firebase.json","**/.*","**/node_modules/**"],"rewrites":[{"source":"**","run":{"serviceId":"cc-a130e108","region":"asia-east1"}}]}}

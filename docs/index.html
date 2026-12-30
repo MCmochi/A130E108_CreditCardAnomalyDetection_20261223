@@ -7,9 +7,10 @@
 <div class="controls"><label>訓練方式 <select id="method"><option value="">全部</option><option>Original</option><option>SMOTE</option><option>ADASYN</option></select></label><label>排序 <select id="sort"><option value="PR_AUC">PR-AUC</option><option value="ROC_AUC">ROC-AUC</option><option>F1</option><option>Recall</option><option>Precision</option><option value="seconds">耗時最短</option></select></label><a href="ranking.csv" download>下載 CSV</a></div>
 <div class="scroll"><table><thead><tr><th>排名<th>分類器<th>訓練方式<th>PR-AUC<th>ROC-AUC<th>F1<th>Recall<th>Precision<th>誤報<th>漏報<th>秒</tr></thead><tbody id="ranking"></tbody></table></div><small>綠線表示 PR-AUC。時間含該組重採樣、訓練、選門檻和預測，不含共同前處理。相同方法只重採樣一次，表中逐列計入該次成本。</small></section>
 <section><h2>試算一筆交易</h2><p id="about"></p><label for="entry">依序輸入 Time、V1 至 V28、Amount。預填為合成範例，請勿輸入個資。</label><textarea id="entry" rows="3"></textarea><button id="run">計算異常分數</button> <button id="reset">還原範例</button><output id="result" aria-live="polite"></output></section>
-<footer>訓練、驗證、測試按 60%、20%、20% 分層切分。只對訓練集重採樣。單次測試結果僅供課堂示範。<p id="links"></p></footer></main>
-<script src="data.js"></script><script>
+<section><h2>降到二維後，還能抓到多少異常？</h2><p>共用 8,000 筆訓練參考資料，再用完整訓練集擬合 Extra Trees。PCA 直接投影，t-SNE 與 UMAP 以八近鄰內插。六組的 PR-AUC 都低於未降維的原始模型（0.8648）。</p><div class="scroll"><table><thead><tr><th>降維<th>訓練方式<th>PR-AUC<th>F1<th>抓到<th>誤報<th>漏報</tr></thead><tbody id="advanced"></tbody></table></div><a href="advanced.csv" download>下載六組結果</a></section><footer>訓練、驗證、測試按 60%、20%、20% 分層切分。只對訓練集重採樣。單次測試結果僅供課堂示範。<p id="links"></p></footer></main>
+<script src="advanced.js"></script><script src="data.js"></script><script>
 const el=id=>document.getElementById(id);
+el('advanced').innerHTML=extra.map(x=>'<tr><td>'+x.reduction+'<td>'+x.method+'<td>'+x.PR_AUC.toFixed(4)+'<td>'+x.F1.toFixed(4)+'<td>'+x.TP+'<td>'+x.FP+'<td>'+x.FN+'</tr>').join('')
 const first=rows[0];el('summary').textContent=first.model+'（'+first.method+'）的測試 PR-AUC 最高，抓到 '+first.TP+' 筆異常，誤報 '+first.FP+' 筆。'
 function render(){
  const key=el('sort').value,method=el('method').value

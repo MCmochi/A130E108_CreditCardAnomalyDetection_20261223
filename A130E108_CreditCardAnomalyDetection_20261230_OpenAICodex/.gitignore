@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+creditcard.csv
+*.log
+.env*
+.firebase/
+.wrangler/
+Windows/
